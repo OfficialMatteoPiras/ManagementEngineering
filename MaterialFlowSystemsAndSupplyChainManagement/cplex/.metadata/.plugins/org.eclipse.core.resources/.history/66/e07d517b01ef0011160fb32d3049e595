@@ -1,0 +1,175 @@
+/*********************************************
+ * Lecture 15 - AGV fleet design
+ * Obiettivo: decidere quanti viaggi A VUOTO fa ogni carrello tra i nodi,
+ * in modo da minimizzare il tempo totale speso a vuoto.
+ * Poi: dimensionare la flotta di AGV.
+ *********************************************/
+
+//DEFINIRE I DATI DI INPUT (i valori veri stanno nel file .dat)
+
+int n = ...;                // n° totale di nodi: A,B,C,D,E,F  ->  n = 6
+range v = 1..n;             // nodi da 1 a n (1=A, 2=B, 3=C, 4=D, 5=E, 6=F)
+
+int t[v][v] = ...;          // t[i][j] = tempo di viaggio (s) dal nodo i al nodo j
+
+int a[v] = ...;             // a[i] = n° di carrelli VUOTI che ESCONO dal nodo i (NF > 0)
+
+int b[v] = ...;             // b[i] = n° di carrelli VUOTI che SERVONO nel nodo i (NF < 0)
+
+//---------------------------------//
+// DATI PER IL DIMENSIONAMENTO DELLA FLOTTA
+int f[v][v] = ...;          // matrice dei flussi CARICHI (n° viaggi carichi da i a j per turno)
+int T = 28800;              // secondi di turno per ogni AGV: 8 ore x 3600
+float A = 0.95;             // availability dei veicoli: 95% del turno e' utilizzabile
+int tfix = 40;              // tempo fisso per viaggio carico: 20 s carico + 20 s scarico
+int contaCarichi = 0;       // 0 = NON contare il tempo dei viaggi carichi nel totale
+                            // 1 = contarlo (totale = carichi + vuoti + fissi)
+//---------------------------------//
+
+//DICHIARAZIONE DELLE VARIABILI
+
+dvar int+ x[v][v];          // x[i][j] = n° di viaggi a vuoto dal nodo i al nodo j (intero, >= 0)
+
+dvar int+ deltaH;           // tempo totale speso nei viaggi a vuoto (da minimizzare)
+
+//STESURA DEL MODELLO MATEMATICO
+
+minimize deltaH;            // funzione obiettivo: meno tempo a vuoto possibile
+
+subject to {
+
+  // deltaH = somma su tutte le coppie (i,j) di (n° viaggi a vuoto i->j) x (tempo i->j)
+  deltaH == sum(i in v, j in v) x[i][j] * t[i][j];
+
+  forall(i in v) {
+
+    // USCITA: i vuoti che partono dal nodo i devono essere esattamente a[i]
+    sum(j in v) x[i][j] == a[i];
+
+    // ARRIVO: i vuoti che arrivano nel nodo i devono essere esattamente b[i]
+    sum(j in v) x[j][i] == b[i];
+  }
+}
+
+//STAMPA DELLA SOLUZIONE (viene eseguita dopo che CPLEX ha risolto)
+
+execute ShowSolution {
+  writeln("Il tempo speso per i viaggi a vuoto è: " + deltaH);
+
+  for (var i in v)
+    for (var j in v)
+      if (x[i][j] > 0)
+        writeln("I viaggi a vuoto tra nodo " + i + " e nodo " + j + " sono: " + x[i][j]);
+
+  // ---- DIMENSIONAMENTO DELLA FLOTTA ----
+  var Tcarichi = 0;                    // tempo totale dei viaggi carichi
+  var nViaggi = 0;                     // n° totale di viaggi carichi
+  for (var i in v)
+    for (var j in v) {
+      Tcarichi = Tcarichi + f[i][j] * t[i][j];
+      nViaggi = nViaggi + f[i][j];
+    }
+
+  var Tfissi = nViaggi * tfix;                  // carico + scarico di tutti i viaggi
+  var Ttot = deltaH + Tfissi;                   // vuoti + tempi fissi
+  if (contaCarichi == 1)
+    Ttot = Ttot + Tcarichi;                     // (opzionale) + viaggi carichi
+
+  var Tutile = T * A;                           // tempo utile per AGV: 28800 x 0.95 = 27360 s
+  var N = Ttot / Tutile;                        // AGV necessari (non arrotondato)
+
+  writeln("Tempo viaggi carichi: " + Tcarichi);
+  writeln("Tempo viaggi a vuoto: " + deltaH);
+  writeln("Tempo fisso carico/scarico: " + Tfissi);
+  writeln("Tempo totale: " + Ttot);
+  writeln("Tempo utile per AGV (con availability): " + Tutile);
+  writeln("AGV necessari (esatto): " + N);
+  writeln("AGV necessari (arrotondato per eccesso): " + Opl.ceil(N));
+}/*********************************************
+ * Lecture 15 - AGV fleet design
+ * Obiettivo: decidere quanti viaggi A VUOTO fa ogni carrello tra i nodi,
+ * in modo da minimizzare il tempo totale speso a vuoto.
+ * Poi: dimensionare la flotta di AGV.
+ *********************************************/
+
+//DEFINIRE I DATI DI INPUT (i valori veri stanno nel file .dat)
+
+int n = ...;                // n° totale di nodi: A,B,C,D,E,F  ->  n = 6
+range v = 1..n;             // nodi da 1 a n (1=A, 2=B, 3=C, 4=D, 5=E, 6=F)
+
+int t[v][v] = ...;          // t[i][j] = tempo di viaggio (s) dal nodo i al nodo j
+
+int a[v] = ...;             // a[i] = n° di carrelli VUOTI che ESCONO dal nodo i (NF > 0)
+
+int b[v] = ...;             // b[i] = n° di carrelli VUOTI che SERVONO nel nodo i (NF < 0)
+
+//---------------------------------//
+// DATI PER IL DIMENSIONAMENTO DELLA FLOTTA
+int f[v][v] = ...;          // matrice dei flussi CARICHI (n° viaggi carichi da i a j per turno)
+int T = 28800;              // secondi di turno per ogni AGV: 8 ore x 3600
+float A = 0.95;             // availability dei veicoli: 95% del turno e' utilizzabile
+int tfix = 40;              // tempo fisso per viaggio carico: 20 s carico + 20 s scarico
+int contaCarichi = 0;       // 0 = NON contare il tempo dei viaggi carichi nel totale
+                            // 1 = contarlo (totale = carichi + vuoti + fissi)
+//---------------------------------//
+
+//DICHIARAZIONE DELLE VARIABILI
+
+dvar int+ x[v][v];          // x[i][j] = n° di viaggi a vuoto dal nodo i al nodo j (intero, >= 0)
+
+dvar int+ deltaH;           // tempo totale speso nei viaggi a vuoto (da minimizzare)
+
+//STESURA DEL MODELLO MATEMATICO
+
+minimize deltaH;            // funzione obiettivo: meno tempo a vuoto possibile
+
+subject to {
+
+  // deltaH = somma su tutte le coppie (i,j) di (n° viaggi a vuoto i->j) x (tempo i->j)
+  deltaH == sum(i in v, j in v) x[i][j] * t[i][j];
+
+  forall(i in v) {
+
+    // USCITA: i vuoti che partono dal nodo i devono essere esattamente a[i]
+    sum(j in v) x[i][j] == a[i];
+
+    // ARRIVO: i vuoti che arrivano nel nodo i devono essere esattamente b[i]
+    sum(j in v) x[j][i] == b[i];
+  }
+}
+
+//STAMPA DELLA SOLUZIONE (viene eseguita dopo che CPLEX ha risolto)
+
+execute ShowSolution {
+  writeln("Il tempo speso per i viaggi a vuoto è: " + deltaH);
+
+  for (var i in v)
+    for (var j in v)
+      if (x[i][j] > 0)
+        writeln("I viaggi a vuoto tra nodo " + i + " e nodo " + j + " sono: " + x[i][j]);
+
+  // ---- DIMENSIONAMENTO DELLA FLOTTA ----
+  var Tcarichi = 0;                    // tempo totale dei viaggi carichi
+  var nViaggi = 0;                     // n° totale di viaggi carichi
+  for (var i in v)
+    for (var j in v) {
+      Tcarichi = Tcarichi + f[i][j] * t[i][j];
+      nViaggi = nViaggi + f[i][j];
+    }
+
+  var Tfissi = nViaggi * tfix;                  // carico + scarico di tutti i viaggi
+  var Ttot = deltaH + Tfissi;                   // vuoti + tempi fissi
+  if (contaCarichi == 1)
+    Ttot = Ttot + Tcarichi;                     // (opzionale) + viaggi carichi
+
+  var Tutile = T * A;                           // tempo utile per AGV: 28800 x 0.95 = 27360 s
+  var N = Ttot / Tutile;                        // AGV necessari (non arrotondato)
+
+  writeln("Tempo viaggi carichi: " + Tcarichi);
+  writeln("Tempo viaggi a vuoto: " + deltaH);
+  writeln("Tempo fisso carico/scarico: " + Tfissi);
+  writeln("Tempo totale: " + Ttot);
+  writeln("Tempo utile per AGV (con availability): " + Tutile);
+  writeln("AGV necessari (esatto): " + N);
+  writeln("AGV necessari (arrotondato per eccesso): " + Opl.ceil(N));
+}

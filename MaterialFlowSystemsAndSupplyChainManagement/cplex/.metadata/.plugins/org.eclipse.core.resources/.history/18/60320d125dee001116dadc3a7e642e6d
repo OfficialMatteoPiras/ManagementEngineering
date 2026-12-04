@@ -1,0 +1,59 @@
+/*********************************************
+ * Lecture 15 - AGV fleet design
+ * Obiettivo: decidere quanti viaggi A VUOTO fa ogni carrello tra i nodi,
+ * in modo da minimizzare il tempo totale speso a vuoto.
+ *********************************************/
+
+//DEFINIRE I DATI DI INPUT (i valori veri stanno nel file .dat)
+
+int n = ...;                // n° totale di nodi: A,B,C,D,E,F  ->  n = 6
+range v = 1..n;             // numero i nodi da 1 a n (1=A, 2=B, 3=C, 4=D, 5=E, 6=F)
+
+int t[v][v] = ...;          // t[i][j] = tempo di viaggio (s) dal nodo i al nodo j
+                            // (matrice dei tempi, e' una tabella n x n)
+
+int a[v] = ...;             // a[i] = n° di carrelli VUOTI che ESCONO dal nodo i
+                            // (nodi con flusso netto NF > 0: ci arrivano piu' carichi di quanti ne partono)
+
+int b[v] = ...;             // b[i] = n° di carrelli VUOTI che SERVONO nel nodo i
+                            // (nodi con flusso netto NF < 0: ne partono piu' carichi di quanti ne arrivano)
+
+//DICHIARAZIONE DELLE VARIABILI
+
+dvar int+ x[v][v];          // x[i][j] = n° di viaggi a vuoto dal nodo i al nodo j
+                            // intero e >= 0 (il "+" serve: un numero di viaggi non puo' essere negativo)
+
+dvar int+ deltaH;           // tempo totale speso nei viaggi a vuoto (e' il valore da minimizzare)
+
+//STESURA DEL MODELLO MATEMATICO
+
+minimize deltaH;            // funzione obiettivo: meno tempo a vuoto possibile
+
+subject to {
+
+  // deltaH e' la somma, su tutte le coppie (i,j), di
+  // (n° viaggi a vuoto i->j) x (tempo di viaggio i->j)
+  deltaH == sum(i in v, j in v) x[i][j] * t[i][j];
+
+  forall(i in v) {
+
+    // USCITA: i carrelli vuoti che partono dal nodo i verso tutti gli altri nodi j
+    // devono essere esattamente quelli che si liberano in i  ->  a[i]
+    sum(j in v) x[i][j] == a[i];
+
+    // ARRIVO: i carrelli vuoti che arrivano nel nodo i da tutti gli altri nodi j
+    // devono essere esattamente quelli che servono in i  ->  b[i]
+    sum(j in v) x[j][i] == b[i];
+  }
+}
+
+//STAMPA DELLA SOLUZIONE (viene eseguita dopo che CPLEX ha risolto)
+
+execute ShowSolution {
+  writeln("Il tempo speso per i viaggi a vuoto è: " + deltaH);
+
+  for (var i in v)                 // per ogni nodo di partenza i ...
+    for (var j in v)               // ... e ogni nodo di arrivo j ...
+      if (x[i][j] > 0)             // ... se c'e' almeno un viaggio a vuoto da i a j
+        writeln("I viaggi a vuoto tra nodo " + i + " e nodo " + j + " sono: " + x[i][j]);
+}
